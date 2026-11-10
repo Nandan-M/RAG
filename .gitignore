@@ -1,0 +1,90 @@
+
+# ==========================================
+# Environment variables and secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ==========================================
+# Python virtual environments
+# ==========================================
+venv/
+.venv/
+env/
+ENV/
+
+# ==========================================
+# Python cache and compiled files
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==========================================
+# IDE and editor files
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# Uploaded documents and generated data
+# ==========================================
+data/uploads/*
+data/processed/*
+!data/uploads/.gitkeep
+!data/processed/.gitkeep
+
+# ==========================================
+# ChromaDB persistent database
+# ==========================================
+chroma_db/
+chroma_db_*/
+
+# ==========================================
+# Logs
+# ==========================================
+*.log
+logs/
+
+# ==========================================
+# Model caches
+# ==========================================
+.cache/
+models/
+sentence_transformers/
+transformers/
+
+# ==========================================
+# Temporary files
+# ==========================================
+*.tmp
+*.temp
+temp/
+tmp/
+
+# ==========================================
+# Streamlit
+# ==========================================
+.streamlit/secrets.toml
+
+# ==========================================
+# Test and build artifacts
+# ==========================================
+.pytest_cache/
+dist/
+build/
+*.egg-info/

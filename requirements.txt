@@ -1,0 +1,30 @@
+# Backend
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Frontend
+streamlit
+requests
+
+# Document processing and OCR
+docling
+
+# Embeddings
+sentence-transformers
+torch
+
+# Vector database
+chromadb
+
+# LLM integration
+openai
+
+# Configuration
+python-dotenv
+pydantic-settings
+
+# Utilities
+pandas
+numpy
+Pillow
