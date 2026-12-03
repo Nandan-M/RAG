@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -6,8 +7,6 @@ from google import genai
 from google.genai import types
 
 
-# Resolve .env relative to the project root,
-# not the current working directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = PROJECT_ROOT / ".env"
 
@@ -31,7 +30,9 @@ class GeminiClient:
                 f"Expected environment file: {ENV_FILE}"
             )
 
-        self.client = genai.Client(api_key=self.api_key)
+        self.client = genai.Client(
+            api_key=self.api_key
+        )
 
         print(f"Gemini client initialized: {self.model}")
 
@@ -40,20 +41,35 @@ class GeminiClient:
         system_prompt,
         user_prompt,
         temperature=0.2,
-        max_tokens=1024
+        max_tokens=2048
     ):
 
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=temperature,
-                max_output_tokens=max_tokens
+        if not user_prompt or not user_prompt.strip():
+            raise ValueError("User prompt cannot be empty")
+
+        try:
+
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    temperature=temperature,
+                    max_output_tokens=max_tokens
+                )
             )
-        )
 
-        if not response.text:
-            raise ValueError("Gemini returned an empty response")
+            answer = response.text
 
-        return response.text
+            if not answer or not answer.strip():
+                raise ValueError(
+                    "Gemini returned an empty response"
+                )
+
+            return answer.strip()
+
+        except Exception as e:
+
+            raise RuntimeError(
+                f"Gemini API request failed: {str(e)}"
+            ) from e

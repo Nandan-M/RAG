@@ -1,4 +1,6 @@
+
 import chromadb
+import numpy as np
 
 
 class ChromaStore:
@@ -9,12 +11,10 @@ class ChromaStore:
         collection_name="rag_chunks_v1"
     ):
 
-        # Initialize persistent ChromaDB client
         self.client = chromadb.PersistentClient(
             path=persist_directory
         )
 
-        # Create or retrieve collection
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
             configuration={
@@ -26,6 +26,7 @@ class ChromaStore:
 
         print("ChromaDB initialized!")
         print("Collection:", collection_name)
+        print("Existing chunks:", self.collection.count())
 
     def add_chunks(
         self,
@@ -38,7 +39,33 @@ class ChromaStore:
         if not ids:
             return
 
-        # Insert or update records
+        total = len(ids)
+
+        if not (
+            len(documents) == total
+            and len(metadatas) == total
+            and len(embeddings) == total
+        ):
+            raise ValueError(
+                "IDs, documents, embeddings and metadata "
+                "must have the same number of records"
+            )
+
+        embeddings = np.asarray(
+            embeddings,
+            dtype=np.float32
+        )
+
+        if embeddings.ndim != 2:
+            raise ValueError(
+                "Embeddings must be a two-dimensional array"
+            )
+
+        if not np.isfinite(embeddings).all():
+            raise ValueError(
+                "Embeddings contain invalid numerical values"
+            )
+
         self.collection.upsert(
             ids=ids,
             documents=documents,
@@ -46,7 +73,7 @@ class ChromaStore:
             metadatas=metadatas
         )
 
-        print(f"Stored {len(ids)} chunks in ChromaDB")
+        print(f"Stored {total} chunks in ChromaDB")
 
     def search(
         self,
@@ -55,11 +82,24 @@ class ChromaStore:
         where=None
     ):
 
+        collection_count = self.collection.count()
+
+        if collection_count == 0:
+            return {
+                "ids": [[]],
+                "documents": [[]],
+                "metadatas": [[]],
+                "distances": [[]]
+            }
+
         results = self.collection.query(
             query_embeddings=[
-                query_embedding.tolist()
+                np.asarray(
+                    query_embedding,
+                    dtype=np.float32
+                ).tolist()
             ],
-            n_results=top_k,
+            n_results=min(top_k, collection_count),
             where=where,
             include=[
                 "documents",
@@ -84,8 +124,6 @@ class ChromaStore:
 
         print(f"Deleted document: {document_id}")
 
-
-
     def list_documents(self):
 
         results = self.collection.get(
@@ -106,7 +144,10 @@ class ChromaStore:
             if document_id not in documents:
                 documents[document_id] = {
                     "document_id": document_id,
-                    "filename": metadata.get("filename", "Unknown"),
+                    "filename": metadata.get(
+                        "filename",
+                        "Unknown"
+                    ),
                     "total_chunks": 0
                 }
 

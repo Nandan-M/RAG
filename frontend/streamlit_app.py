@@ -13,6 +13,12 @@ API_URL = os.getenv(
     "http://127.0.0.1:8000"
 ).rstrip("/")
 
+# Large documents can take several minutes to parse, embed and index.
+# Override with RAG_UPLOAD_TIMEOUT_SECONDS in the environment if needed.
+UPLOAD_TIMEOUT_SECONDS = int(
+    os.getenv("RAG_UPLOAD_TIMEOUT_SECONDS", "1800")
+)
+
 st.set_page_config(
     page_title="RAG | Document Intelligence",
     page_icon="✦",
@@ -29,294 +35,200 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
 
+/* Use Streamlit's active theme tokens instead of hard-coded light colors. */
 :root {
-    --primary: #5B5CE2;
-    --primary-dark: #4546C7;
-    --accent: #8B5CF6;
-    --ink: #172033;
-    --muted: #65728A;
-    --border: #E5E9F2;
-    --surface: #FFFFFF;
-    --background: #F6F8FC;
+    --rag-primary: #5B5CE2;
+    --rag-primary-hover: #4546C7;
+    --rag-accent: #8B5CF6;
+    --rag-border: var(--border-color, rgba(128,128,128,.25));
+    --rag-surface: var(--secondary-background-color);
+    --rag-bg: var(--background-color);
+    --rag-text: var(--text-color);
+    --rag-muted: color-mix(in srgb, var(--text-color) 68%, transparent);
 }
 
-.stApp {
-    background: var(--background);
-    color: var(--ink);
+html, body, [class*="css"], .stApp {
     font-family: 'DM Sans', sans-serif;
 }
-
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
-    color: var(--ink);
+.stApp, [data-testid="stAppViewContainer"] {
+    background: var(--rag-bg);
+    color: var(--rag-text);
 }
-
-h1, h2, h3, p, label, span {
-    color: inherit;
+.stApp p, .stApp li, .stApp label, .stApp span,
+.stApp [data-testid="stMarkdownContainer"] {
+    color: var(--rag-text);
 }
-
-h1, h2, h3 {
+h1, h2, h3, h4 {
     font-family: 'Manrope', sans-serif;
+    color: var(--rag-text);
 }
-
 .block-container {
     max-width: 1440px;
     padding-top: 1.8rem;
-    padding-bottom: 3rem;
+    padding-bottom: 5rem;
 }
-
 [data-testid="stSidebar"] {
-    background: #FFFFFF;
-    border-right: 1px solid var(--border);
+    background: var(--rag-surface);
+    border-right: 1px solid var(--rag-border);
 }
-
 [data-testid="stSidebar"] > div:first-child {
     padding: 1.4rem 1rem;
 }
-
 .brand {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 8px 0 24px;
 }
-
 .brand-symbol {
-    height: 43px;
-    width: 43px;
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 24px;
-    font-weight: 800;
+    height: 43px; width: 43px; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff !important; font-size: 24px; font-weight: 800;
     background: linear-gradient(135deg,#5557DC,#9365EE);
     box-shadow: 0 5px 15px rgba(91,92,226,.24);
 }
-
 .brand-name {
-    color: #19243A;
-    font-size: 24px;
-    font-family: 'Manrope', sans-serif;
-    font-weight: 800;
-    letter-spacing: -1px;
+    color: var(--rag-text) !important;
+    font-size: 24px; font-family: 'Manrope', sans-serif;
+    font-weight: 800; letter-spacing: -1px;
 }
-
 .brand-subtitle {
-    font-size: 11px;
-    color: #77839A;
-    letter-spacing: 1.1px;
-    text-transform: uppercase;
+    font-size: 11px; color: var(--rag-muted) !important;
+    letter-spacing: 1.1px; text-transform: uppercase;
 }
-
 .hero {
     background: linear-gradient(115deg,#4546C7 0%,#6965E8 55%,#9268EC 100%);
-    border-radius: 23px;
-    padding: 34px;
-    color: white;
-    margin-bottom: 25px;
-    box-shadow: 0 12px 32px rgba(82,77,200,.16);
+    border-radius: 23px; padding: 34px; color: #fff !important;
+    margin-bottom: 25px; box-shadow: 0 12px 32px rgba(82,77,200,.16);
 }
-
-.hero * {
-    color: white !important;
-}
-
+.hero, .hero * { color: #fff !important; }
 .hero-kicker {
-    font-size: 12px;
-    letter-spacing: 1.7px;
-    font-weight: 700;
-    text-transform: uppercase;
-    opacity: .88;
+    font-size: 12px; letter-spacing: 1.7px; font-weight: 700;
+    text-transform: uppercase; opacity: .9;
 }
-
 .hero-title {
-    font-family: 'Manrope', sans-serif;
-    font-size: clamp(30px,4vw,43px);
-    font-weight: 800;
-    line-height: 1.2;
-    margin: 13px 0 10px;
+    font-family: 'Manrope', sans-serif; font-size: clamp(30px,4vw,43px);
+    font-weight: 800; line-height: 1.2; margin: 13px 0 10px;
     letter-spacing: -1.5px;
 }
-
-.hero-copy {
-    font-size: 15px;
-    opacity: .92;
-    max-width: 650px;
-    line-height: 1.7;
-}
-
+.hero-copy { font-size: 15px; opacity: .94; max-width: 650px; line-height: 1.7; }
 .section-heading {
-    font-family: 'Manrope', sans-serif;
-    font-size: 19px;
-    font-weight: 800;
-    color: #19243A;
-    margin: 20px 0 5px;
+    font-family: 'Manrope', sans-serif; font-size: 19px;
+    font-weight: 800; color: var(--rag-text) !important; margin: 20px 0 5px;
 }
-
-.section-caption {
-    color: #68758C;
-    font-size: 13px;
-    margin-bottom: 15px;
+.section-caption, .small-muted {
+    color: var(--rag-muted) !important; font-size: 13px; margin-bottom: 15px;
 }
-
 .metric {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    padding: 17px 19px;
-    box-shadow: 0 3px 12px rgba(25,36,58,.025);
+    background: var(--rag-surface); border: 1px solid var(--rag-border);
+    border-radius: 15px; padding: 17px 19px;
+    box-shadow: 0 3px 12px rgba(25,36,58,.04);
 }
-
 .metric-label {
-    color: #68758C;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .8px;
-    text-transform: uppercase;
+    color: var(--rag-muted) !important; font-size: 11px; font-weight: 700;
+    letter-spacing: .8px; text-transform: uppercase;
 }
-
 .metric-value {
-    color: #19243A;
-    font-size: 28px;
-    font-weight: 800;
-    margin-top: 5px;
+    color: var(--rag-text) !important; font-size: 28px;
+    font-weight: 800; margin-top: 5px;
 }
-
 .stButton > button {
-    background: #5B5CE2;
-    color: white !important;
-    border: 1px solid #5B5CE2;
-    border-radius: 11px;
-    min-height: 42px;
-    font-weight: 700;
-    transition: .2s ease;
+    background: var(--rag-primary); color: #fff !important;
+    border: 1px solid var(--rag-primary); border-radius: 11px;
+    min-height: 42px; font-weight: 700; transition: .2s ease;
 }
-
-.stButton > button p {
-    color: white !important;
-}
-
+.stButton > button p, .stButton > button span { color: #fff !important; }
 .stButton > button:hover {
-    background: #4546C7;
-    border-color: #4546C7;
-    color: white !important;
-    box-shadow: 0 5px 15px rgba(91,92,226,.18);
+    background: var(--rag-primary-hover); border-color: var(--rag-primary-hover);
+    color: #fff !important; box-shadow: 0 5px 15px rgba(91,92,226,.18);
 }
-
 .stButton > button:disabled {
-    background: #D8DCEF;
-    border-color: #D8DCEF;
-    color: #68758C !important;
+    opacity: .55; color: #fff !important;
 }
-
-.stTextInput input,
-.stTextArea textarea {
-    background: white !important;
-    color: #172033 !important;
-    border: 1px solid #DCE2ED !important;
-    border-radius: 11px !important;
-}
-
-.stTextInput input::placeholder,
-.stTextArea textarea::placeholder {
-    color: #8A95A8 !important;
-}
-
-[data-baseweb="select"] > div {
-    background: white !important;
-    border-color: #DCE2ED !important;
-    color: #172033 !important;
-}
-
-[data-testid="stFileUploader"] {
-    background: #F8F9FF;
-    border: 1px dashed #A9A9ED;
-    border-radius: 14px;
-    padding: 10px;
-}
-
-[data-testid="stFileUploader"] * {
-    color: #27334A;
-}
-
-[data-testid="stChatMessage"] {
-    background: white;
-    border: 1px solid #E7EAF1;
-    border-radius: 17px;
-    padding: 17px;
-    margin: 12px 0;
-    box-shadow: 0 3px 12px rgba(25,36,58,.025);
-}
-
-[data-testid="stChatMessage"] p,
-[data-testid="stChatMessage"] li {
-    color: #263248 !important;
-    line-height: 1.75;
-}
-
-[data-testid="stChatInput"] {
-    background: white;
-    border: 1px solid #DCE2ED;
-    border-radius: 15px;
-}
-
+.stTextInput input, .stTextArea textarea,
 [data-testid="stChatInput"] textarea {
-    color: #172033 !important;
+    background: var(--rag-surface) !important;
+    color: var(--rag-text) !important;
+    border: 1px solid var(--rag-border) !important;
+    border-radius: 11px !important;
+    caret-color: var(--rag-text) !important;
 }
-
+.stTextInput input::placeholder, .stTextArea textarea::placeholder,
+[data-testid="stChatInput"] textarea::placeholder {
+    color: var(--rag-muted) !important; opacity: 1 !important;
+}
+[data-baseweb="select"] > div {
+    background: var(--rag-surface) !important;
+    border-color: var(--rag-border) !important;
+    color: var(--rag-text) !important;
+}
+[data-baseweb="select"] input, [data-baseweb="select"] span {
+    color: var(--rag-text) !important;
+}
+[data-testid="stFileUploader"] {
+    background: var(--rag-surface);
+    border: 1px dashed var(--rag-border);
+    border-radius: 14px; padding: 10px;
+}
+[data-testid="stFileUploader"] * { color: var(--rag-text) !important; }
+[data-testid="stChatMessage"] {
+    background: var(--rag-surface) !important;
+    border: 1px solid var(--rag-border);
+    border-radius: 17px; padding: 17px; margin: 12px 0;
+    box-shadow: 0 3px 12px rgba(25,36,58,.04);
+}
+[data-testid="stChatMessage"] p,
+[data-testid="stChatMessage"] li,
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+[data-testid="stChatMessage"] code {
+    color: var(--rag-text) !important; line-height: 1.75;
+}
+[data-testid="stChatInput"] {
+    background: var(--rag-surface) !important;
+    border: 1px solid var(--rag-border) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 8px 28px rgba(0,0,0,.12);
+}
+[data-testid="stChatInput"] textarea {
+    min-height: 54px !important;
+    max-height: 8rem !important; /* roughly 4–5 lines */
+    overflow-y: auto !important;
+    resize: none !important;
+    padding: 12px 16px !important;
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+    box-sizing: border-box !important;
+}
+[data-testid="stChatInput"] button {
+    border-radius: 50% !important;
+}
 [data-testid="stExpander"] {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    background: var(--rag-surface);
+    border: 1px solid var(--rag-border); border-radius: 12px;
 }
-
 [data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary p {
-    color: #263248 !important;
-    font-weight: 600;
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] summary span {
+    color: var(--rag-text) !important; font-weight: 600;
 }
-
-[data-testid="stMetricValue"] {
-    color: #19243A;
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
+    color: var(--rag-text) !important;
 }
-
-[data-testid="stMetricLabel"] {
-    color: #65728A;
-}
-
-.stAlert {
-    border-radius: 12px;
-}
-
-hr {
-    border-color: #E5E9F2;
-}
-
-.small-muted {
-    color: #68758C;
-    font-size: 12px;
-}
-
+.stAlert { border-radius: 12px; }
+hr { border-color: var(--rag-border) !important; }
 .source-box {
-    background: #F5F6FF;
-    border: 1px solid #E0E2FA;
-    border-radius: 12px;
-    padding: 13px;
-    margin: 8px 0;
+    background: color-mix(in srgb, var(--rag-primary) 9%, var(--rag-surface));
+    border: 1px solid var(--rag-border); border-radius: 12px;
+    padding: 13px; margin: 8px 0;
 }
+.source-box strong { color: var(--rag-text) !important; font-size: 13px; }
+.source-box small { color: var(--rag-muted) !important; font-size: 12px; }
 
-.source-box strong {
-    color: #3034A0;
-    font-size: 13px;
+
+/* Keep code blocks readable in both Streamlit themes. */
+.stApp pre, .stApp code {
+    color: var(--rag-text);
 }
-
-.source-box small {
-    color: #65728A;
-    font-size: 12px;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -338,17 +250,24 @@ class RAGAPI:
         response.raise_for_status()
         return response.json()
 
-    def upload(self, uploaded_file):
-        response = requests.post(
-            f"{self.base_url}/documents/upload",
-            files={
-                "file": (
+    def upload(self, uploaded_files):
+        """Upload files using the FastAPI `files` form field."""
+        files_payload = [
+            (
+                "files",
+                (
                     uploaded_file.name,
                     uploaded_file.getvalue(),
                     uploaded_file.type or "application/octet-stream"
                 )
-            },
-            timeout=600
+            )
+            for uploaded_file in uploaded_files
+        ]
+
+        response = requests.post(
+            f"{self.base_url}/documents/upload",
+            files=files_payload,
+            timeout=UPLOAD_TIMEOUT_SECONDS
         )
         response.raise_for_status()
         return response.json()
@@ -385,7 +304,9 @@ api = RAGAPI(API_URL)
 defaults = {
     "messages": [],
     "selected_documents": [],
-    "pending_question": None
+    "pending_question": None,
+    "upload_widget_version": 0,
+    "last_upload_results": []
 }
 
 for key, value in defaults.items():
@@ -526,38 +447,119 @@ with st.sidebar:
         len(documents)
     )
 
-    with st.expander("＋ Upload a document", expanded=False):
+    with st.expander("＋ Upload documents", expanded=False):
 
-        uploaded_file = st.file_uploader(
-            "Choose a PDF, Word, PowerPoint or Excel file",
+        uploaded_files = st.file_uploader(
+            "Choose one or more documents",
             type=[
                 "pdf", "docx", "pptx", "xlsx",
                 "csv", "html", "htm", "md",
                 "png", "jpg", "jpeg", "tiff", "bmp"
             ],
-            key="rag_upload"
+            accept_multiple_files=True,
+            key=f"rag_upload_{st.session_state.upload_widget_version}"
         )
+
+        # Keep the last batch summary visible after the uploader is reset.
+        for upload_item in st.session_state.last_upload_results:
+            if upload_item["status"] == "success":
+                st.success(upload_item["message"])
+            else:
+                st.error(upload_item["message"])
 
         if st.button(
             "Upload and process",
             use_container_width=True,
-            disabled=uploaded_file is None or not backend_online
+            disabled=not uploaded_files or not backend_online
         ):
+            total_files = len(uploaded_files)
+            successful = 0
+            failed = 0
+            total_chunks = 0
+            batch_results = []
+            st.session_state.last_upload_results = []
 
-            try:
-                with st.spinner(
-                    "Reading document, generating embeddings and indexing..."
-                ):
-                    result = api.upload(uploaded_file)
+            progress = st.progress(0, text="Preparing uploads...")
+            status_area = st.container()
 
-                st.success(
-                    f"Successfully indexed {result['total_chunks']} chunks."
+            # Upload one file per API request so the UI can report each
+            # completed file immediately instead of waiting for the whole batch.
+            for index, uploaded_file in enumerate(uploaded_files, start=1):
+                progress.progress(
+                    (index - 1) / total_files,
+                    text=f"Processing {index} of {total_files}: {uploaded_file.name}"
                 )
 
-                st.rerun()
+                try:
+                    result = api.upload([uploaded_file])
 
-            except requests.RequestException as error:
-                st.error(get_error(error))
+                    # Support both the multi-file response and single-file response.
+                    file_results = result.get("results") or [result]
+                    file_result = file_results[0] if file_results else result
+
+                    if file_result.get("status") == "indexed":
+                        successful += 1
+                        chunks = file_result.get("total_chunks", 0)
+                        total_chunks += chunks
+                        success_message = (
+                            f"{uploaded_file.name}: indexed successfully "
+                            f"({chunks} chunks)."
+                        )
+                        batch_results.append({
+                            "status": "success",
+                            "message": success_message
+                        })
+                        with status_area:
+                            st.success(success_message)
+                    else:
+                        failed += 1
+                        error_message = file_result.get(
+                            "error", "Processing failed"
+                        )
+                        failure_message = f"{uploaded_file.name}: {error_message}"
+                        batch_results.append({
+                            "status": "error",
+                            "message": failure_message
+                        })
+                        with status_area:
+                            st.error(failure_message)
+
+                except requests.RequestException as error:
+                    failed += 1
+                    failure_message = f"{uploaded_file.name}: {get_error(error)}"
+                    batch_results.append({
+                        "status": "error",
+                        "message": failure_message
+                    })
+                    with status_area:
+                        st.error(failure_message)
+                except Exception as error:
+                    failed += 1
+                    failure_message = f"{uploaded_file.name}: {str(error)}"
+                    batch_results.append({
+                        "status": "error",
+                        "message": failure_message
+                    })
+                    with status_area:
+                        st.error(failure_message)
+
+                progress.progress(
+                    index / total_files,
+                    text=f"Completed {index} of {total_files} files"
+                )
+
+            if successful:
+                st.success(
+                    f"Upload completed: {successful} of {total_files} file(s) "
+                    f"indexed, containing {total_chunks} chunks."
+                )
+            if failed:
+                st.warning(f"{failed} file(s) could not be indexed.")
+
+            # Preserve per-file outcomes across rerun, then reset the uploader.
+            st.session_state.last_upload_results = batch_results
+            st.session_state.upload_widget_version += 1
+            st.rerun()
 
     st.divider()
 
@@ -744,13 +746,66 @@ if not st.session_state.selected_documents:
 
 
 # ============================================================
+# PROCESS A PENDING QUESTION
+# ============================================================
+
+# Form submissions and suggested prompts set pending_question and trigger
+# a rerun. Process the request before rendering history so the completed
+# answer appears in the conversation area above the fixed composer.
+
+question_to_process = st.session_state.pending_question
+st.session_state.pending_question = None
+
+if question_to_process:
+    current_document_ids = list(st.session_state.selected_documents)
+
+    st.session_state.messages.append({
+        "role": "user",
+        "content": question_to_process
+    })
+
+    try:
+        with st.spinner(
+            "Searching selected documents and preparing your answer..."
+        ):
+            result = api.chat(
+                question=question_to_process,
+                document_ids=current_document_ids,
+                top_k=5
+            )
+
+        answer = result.get("answer", "No answer was generated.")
+        sources = result.get("sources") or []
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "sources": sources
+        })
+
+    except requests.RequestException as error:
+        error_message = get_error(error)
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": f"Request failed: {error_message}",
+            "sources": []
+        })
+
+    except Exception as error:
+        error_message = str(error)
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": f"Unexpected error: {error_message}",
+            "sources": []
+        })
+
+
+# ============================================================
 # CHAT HISTORY
 # ============================================================
 
 for message in st.session_state.messages:
-
     with st.chat_message(message["role"]):
-
         st.markdown(message["content"])
 
         if message["role"] == "assistant":
@@ -765,7 +820,6 @@ if (
     not st.session_state.messages
     and st.session_state.selected_documents
 ):
-
     st.markdown("**Try one of these questions**")
 
     prompts = [
@@ -778,9 +832,7 @@ if (
     prompt_cols = st.columns(2)
 
     for index, prompt in enumerate(prompts):
-
         with prompt_cols[index % 2]:
-
             if st.button(
                 prompt,
                 key=f"prompt_{index}",
@@ -791,88 +843,21 @@ if (
 
 
 # ============================================================
-# CHAT INPUT
+# CHATGPT-STYLE FIXED MESSAGE COMPOSER
 # ============================================================
 
-question = st.chat_input(
+# Streamlit's native chat_input is pinned to the bottom of the app.
+# It automatically accounts for the sidebar and viewport width, avoiding
+# fragile fixed-position CSS that can overflow or overlap the sidebar.
+user_prompt = st.chat_input(
     "Message RAG...",
+    key="rag_chat_input",
     disabled=(
         not st.session_state.selected_documents
         or not backend_online
     )
 )
 
-if question is None:
-    question = st.session_state.pending_question
-
-st.session_state.pending_question = None
-
-
-if question:
-
-    current_document_ids = list(
-        st.session_state.selected_documents
-    )
-
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
-
-    with st.chat_message("user"):
-        st.markdown(question)
-
-    with st.chat_message("assistant"):
-
-        try:
-
-            with st.spinner(
-                "Searching selected documents and preparing your answer..."
-            ):
-
-                result = api.chat(
-                    question=question,
-                    document_ids=current_document_ids,
-                    top_k=5
-                )
-
-            answer = result.get(
-                "answer",
-                "No answer was generated."
-            )
-
-            sources = result.get("sources") or []
-
-            st.markdown(answer)
-
-            get_sources(sources)
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer,
-                "sources": sources
-            })
-
-        except requests.RequestException as error:
-
-            message = get_error(error)
-
-            st.error(message)
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": f"Request failed: {message}",
-                "sources": []
-            })
-
-        except Exception as error:
-
-            message = str(error)
-
-            st.error(message)
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": f"Unexpected error: {message}",
-                "sources": []
-            })
+if user_prompt and user_prompt.strip():
+    st.session_state.pending_question = user_prompt.strip()
+    st.rerun()
